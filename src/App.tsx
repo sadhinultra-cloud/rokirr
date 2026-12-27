@@ -41,7 +41,7 @@ export default function App() {
   const youtubePlayerRef = useRef<YTPlayerInstance | null>(null);
   const createdBlobUrlsRef = useRef<Set<string>>(new Set());
 
-  const [sourceMode, setSourceMode] = useState<AudioSourceMode>('local');
+  const [sourceMode, setSourceMode] = useState<AudioSourceMode>('youtube');
   const [barCount, setBarCount] = useState<BarCount>(64);
   const [styleIndex, setStyleIndex] = useState(0);
   const [autoCycle, setAutoCycle] = useState(false);
@@ -388,7 +388,7 @@ export default function App() {
 
   return (
     <div
-      className="min-h-screen lg:h-screen w-full lg:overflow-hidden bg-[#05060A] text-slate-100 flex flex-col"
+      className="h-screen w-full overflow-x-auto overflow-y-hidden bg-[#05060A] text-slate-100"
       onDragOver={(e) => {
         e.preventDefault();
         setDragActive(true);
@@ -402,317 +402,321 @@ export default function App() {
         if (e.dataTransfer.files?.length) handleFilesAdded(e.dataTransfer.files);
       }}
     >
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="audio/*,video/*"
-        multiple
-        onChange={(e) => {
-          if (e.target.files && e.target.files.length > 0) {
-            handleFilesAdded(e.target.files);
-            e.target.value = '';
-          }
-        }}
-        className="hidden"
-      />
+      <div className="h-full w-full min-w-[1080px] flex flex-col">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="audio/*,video/*"
+          multiple
+          onChange={(e) => {
+            if (e.target.files && e.target.files.length > 0) {
+              handleFilesAdded(e.target.files);
+              e.target.value = '';
+            }
+          }}
+          className="hidden"
+        />
 
-      {/* Compact Widescreen Desktop Header */}
-      <header className="w-full border-b border-[#161D2F] bg-[#070912] shrink-0">
-        <div className="w-full px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <h1 className="font-display font-bold text-lg tracking-wider text-white">
-              BEAT <span className="text-cyan-400">SYNC</span>
-            </h1>
-            <span className="hidden sm:inline text-xs text-slate-500">
-              Real-Time Music &amp; Video Visualizer
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* 64 / 128 Bars Toggle */}
-            <div className="flex items-center p-0.5 rounded-lg bg-[#0B0F1A] border border-[#1E293B]">
-              {([64, 128] as BarCount[]).map((count) => (
-                <button
-                  key={count}
-                  type="button"
-                  onClick={() => setBarCount(count)}
-                  className={`px-2.5 py-1 rounded-md font-mono tabular-nums text-xs font-medium transition-colors cursor-pointer ${
-                    barCount === count
-                      ? 'bg-[#172136] text-cyan-300'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {count} Bars
-                </button>
-              ))}
+        {/* Compact Computer Monitor Top Header */}
+        <header className="w-full border-b border-[#161D2F] bg-[#070912] shrink-0">
+          <div className="w-full px-4 py-2 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <h1 className="font-display font-bold text-lg tracking-wider text-white">
+                BEAT <span className="text-cyan-400">SYNC</span>
+              </h1>
+              <span className="text-xs text-slate-500">
+                Real-Time Music &amp; Video Visualizer
+              </span>
             </div>
 
-            {/* Live Microphone Beat-Sync Toggle */}
-            <button
-              type="button"
-              onClick={() => void handleToggleMic()}
-              title="Use Microphone to beat sync live with YouTube or room music"
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                micActive
-                  ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
-                  : 'bg-[#0B0F1A] hover:bg-[#131A2C] border-[#1E293B] text-slate-200 hover:text-cyan-300'
-              }`}
-            >
-              {micActive ? <Mic className="w-3.5 h-3.5" /> : <MicOff className="w-3.5 h-3.5" />}
-              <span>{micActive ? 'Mic ON' : 'Mic Sync'}</span>
-            </button>
+            <div className="flex items-center gap-2">
+              {/* 64 / 128 Bars Toggle */}
+              <div className="flex items-center p-0.5 rounded-lg bg-[#0B0F1A] border border-[#1E293B]">
+                {([64, 128] as BarCount[]).map((count) => (
+                  <button
+                    key={count}
+                    type="button"
+                    onClick={() => setBarCount(count)}
+                    className={`px-2.5 py-1 rounded-md font-mono tabular-nums text-xs font-medium transition-colors cursor-pointer ${
+                      barCount === count
+                        ? 'bg-[#172136] text-cyan-300'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {count} Bars
+                  </button>
+                ))}
+              </div>
 
-            {/* Fullscreen Button */}
-            <button
-              type="button"
-              onClick={() => void handleToggleFullscreen()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B0F1A] hover:bg-[#131A2C] border border-[#1E293B] text-xs font-medium text-slate-200 hover:text-cyan-300 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <Maximize2 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Fullscreen</span>
-            </button>
+              {/* Live Microphone Beat-Sync Toggle */}
+              <button
+                type="button"
+                onClick={() => void handleToggleMic()}
+                title="Use Microphone to beat sync live with YouTube or room music"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  micActive
+                    ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300'
+                    : 'bg-[#0B0F1A] hover:bg-[#131A2C] border-[#1E293B] text-slate-200 hover:text-cyan-300'
+                }`}
+              >
+                {micActive ? <Mic className="w-3.5 h-3.5" /> : <MicOff className="w-3.5 h-3.5" />}
+                <span>{micActive ? 'Mic ON' : 'Mic Sync'}</span>
+              </button>
+
+              {/* Fullscreen Button */}
+              <button
+                type="button"
+                onClick={() => void handleToggleFullscreen()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B0F1A] hover:bg-[#131A2C] border border-[#1E293B] text-xs font-medium text-slate-200 hover:text-cyan-300 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+                <span>Fullscreen</span>
+              </button>
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* DESKTOP 3-COLUMN WIDESCREEN WORKSPACE: Left = Beat Sync | Center = Style Controls | Right = Music Player */}
-      <main className="flex-1 min-h-0 w-full p-3 grid grid-cols-1 lg:grid-cols-12 gap-3">
-        {/* COLUMN 1 (FAR LEFT): LIVE BEAT SYNC VISUALIZER */}
-        <section
-          aria-label="Beat Sync Visualizer"
-          ref={stageContainerRef}
-          className={`lg:col-span-5 relative rounded-xl overflow-hidden bg-[#05060A] border flex flex-col transition-colors ${
-            dragActive ? 'border-cyan-400' : 'border-[#1A2236]'
-          } ${isFullscreen ? 'h-screen rounded-none border-0' : 'min-h-[340px] lg:min-h-0 lg:h-full'}`}
-        >
-          <div className="flex-1 min-h-0 relative">
-            <VisualizerStage
-              audioEngine={audioEngineRef.current}
-              youtubeSyncEngine={youtubeSyncRef.current}
-              sourceMode={sourceMode}
+        {/* ALWAYS 3-COLUMN COMPUTER MONITOR WORKSPACE: Left = Beat Sync | Middle = Sync Style | Right = Music Player & Search */}
+        <main className="flex-1 min-h-0 w-full p-3 grid grid-cols-12 gap-3">
+          {/* COLUMN 1 (LEFT): LIVE BEAT SYNC VISUALIZER */}
+          <section
+            aria-label="Beat Sync Visualizer"
+            ref={stageContainerRef}
+            className={`col-span-5 h-full min-h-0 relative rounded-xl overflow-hidden bg-[#05060A] border flex flex-col transition-colors ${
+              dragActive ? 'border-cyan-400' : 'border-[#1A2236]'
+            } ${isFullscreen ? 'h-screen rounded-none border-0' : ''}`}
+          >
+            <div className="flex-1 min-h-0 relative">
+              <VisualizerStage
+                audioEngine={audioEngineRef.current}
+                youtubeSyncEngine={youtubeSyncRef.current}
+                sourceMode={sourceMode}
+                currentStyle={currentStyle}
+                barCount={barCount}
+                micActive={micActive}
+                youtubePlaying={youtubePlaying}
+                youtubeBpm={youtubeBpm}
+                youtubePlayerRef={youtubePlayerRef}
+              />
+            </div>
+
+            {/* Bottom Visualizer Info Strip */}
+            {!isFullscreen && (
+              <div className="px-3.5 py-2 border-t border-[#161D2F] bg-[#070912] flex items-center justify-between gap-2 text-xs shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{
+                      background: `linear-gradient(135deg, ${currentStyle.accentHex}, ${currentStyle.secondaryHex})`,
+                    }}
+                  />
+                  <span className="font-mono tabular-nums text-cyan-300 shrink-0">
+                    #{String(currentStyle.index).padStart(3, '0')}
+                  </span>
+                  <span className="font-medium text-slate-100 truncate">{currentStyle.name}</span>
+                </div>
+
+                <span className="text-[11px] text-slate-400 shrink-0">
+                  {micActive
+                    ? 'Live Mic FFT'
+                    : sourceMode === 'local'
+                      ? 'Real-Time FFT'
+                      : 'YouTube Sync'}
+                </span>
+              </div>
+            )}
+
+            {/* Fullscreen Floating Overlay Controls */}
+            {isFullscreen && (
+              <div className="absolute inset-0 pointer-events-none flex flex-col justify-between p-4">
+                <div className="flex justify-end pointer-events-auto">
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleFullscreen()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#080B14]/85 border border-[#1E293B] text-xs font-medium text-slate-100 hover:border-cyan-400 cursor-pointer"
+                  >
+                    <Minimize2 className="w-3.5 h-3.5 text-cyan-400" />
+                    Exit Fullscreen
+                  </button>
+                </div>
+
+                <div className="self-center flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#080B14]/85 border border-[#1E293B] pointer-events-auto">
+                  <button
+                    type="button"
+                    onClick={handlePrevStyle}
+                    aria-label="Previous style"
+                    className="p-1 text-slate-300 hover:text-cyan-300 cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <span className="font-mono tabular-nums text-xs text-cyan-300">
+                    #{String(currentStyle.index).padStart(3, '0')}
+                  </span>
+                  <span className="text-xs font-medium text-white">{currentStyle.name}</span>
+                  <button
+                    type="button"
+                    onClick={handleNextStyle}
+                    aria-label="Next style"
+                    className="p-1 text-slate-300 hover:text-cyan-300 cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRandomStyle}
+                    aria-label="Random style"
+                    className="p-1 text-slate-300 hover:text-cyan-300 cursor-pointer"
+                  >
+                    <Shuffle className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* COLUMN 2 (MIDDLE): SYNC STYLE SWITCHER & CONTROLS */}
+          <div className="col-span-3 h-full min-h-0">
+            <StylePickerBar
               currentStyle={currentStyle}
-              barCount={barCount}
-              micActive={micActive}
-              youtubePlaying={youtubePlaying}
-              youtubeBpm={youtubeBpm}
-              youtubePlayerRef={youtubePlayerRef}
+              autoCycle={autoCycle}
+              onSelectStyle={handleSelectStyle}
+              onPrevStyle={handlePrevStyle}
+              onNextStyle={handleNextStyle}
+              onRandomStyle={handleRandomStyle}
+              onToggleAutoCycle={() => setAutoCycle((v) => !v)}
             />
           </div>
 
-          {/* Subtle Bottom Visualizer Info Strip (Hidden in Fullscreen) */}
-          {!isFullscreen && (
-            <div className="px-3.5 py-2 border-t border-[#161D2F] bg-[#070912] flex items-center justify-between gap-2 text-xs shrink-0">
-              <div className="flex items-center gap-2 min-w-0">
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{
-                    background: `linear-gradient(135deg, ${currentStyle.accentHex}, ${currentStyle.secondaryHex})`,
-                  }}
-                />
-                <span className="font-mono tabular-nums text-cyan-300 shrink-0">
-                  #{String(currentStyle.index).padStart(3, '0')}
+          {/* COLUMN 3 (RIGHT): MUSIC PLAYER & SEARCH (YOUTUBE SEARCH/LINK + LOCAL UPLOAD + PLAYER CONTROLS) */}
+          <section
+            aria-label="Music Player and Search"
+            className="col-span-4 h-full min-h-0 rounded-xl bg-[#0B0F1A] border border-[#1A2236] flex flex-col overflow-hidden"
+          >
+            {/* Music Player Source Switcher Header */}
+            <div className="p-3 border-b border-[#161D2F] flex flex-col gap-2.5 shrink-0">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-white tracking-tight">
+                  Music Player &amp; Search
+                </h2>
+                <span className="text-[11px] text-slate-400">
+                  {sourceMode === 'local' ? 'Local Upload' : 'YouTube'}
                 </span>
-                <span className="font-medium text-slate-100 truncate">{currentStyle.name}</span>
               </div>
 
-              <span className="text-[11px] text-slate-400 shrink-0">
-                {micActive
-                  ? 'Live Mic FFT'
-                  : sourceMode === 'local'
-                    ? 'Real-Time FFT'
-                    : 'YouTube Sync'}
-              </span>
-            </div>
-          )}
-
-          {/* Fullscreen Floating Overlay Controls */}
-          {isFullscreen && (
-            <div className="absolute inset-0 pointer-events-none flex flex-col justify-between p-4">
-              <div className="flex justify-end pointer-events-auto">
+              <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[#080B14] border border-[#1E293B]">
                 <button
                   type="button"
-                  onClick={() => void handleToggleFullscreen()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#080B14]/85 border border-[#1E293B] text-xs font-medium text-slate-100 hover:border-cyan-400 cursor-pointer"
+                  onClick={() => handleSwitchSource('youtube')}
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    sourceMode === 'youtube'
+                      ? 'bg-cyan-400 text-slate-950 font-semibold'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
                 >
-                  <Minimize2 className="w-3.5 h-3.5 text-cyan-400" />
-                  Exit Fullscreen
-                </button>
-              </div>
-
-              <div className="self-center flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#080B14]/85 border border-[#1E293B] pointer-events-auto">
-                <button
-                  type="button"
-                  onClick={handlePrevStyle}
-                  aria-label="Previous style"
-                  className="p-1 text-slate-300 hover:text-cyan-300 cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <span className="font-mono tabular-nums text-xs text-cyan-300">
-                  #{String(currentStyle.index).padStart(3, '0')}
-                </span>
-                <span className="text-xs font-medium text-white">{currentStyle.name}</span>
-                <button
-                  type="button"
-                  onClick={handleNextStyle}
-                  aria-label="Next style"
-                  className="p-1 text-slate-300 hover:text-cyan-300 cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
+                  <Youtube className="w-3.5 h-3.5 shrink-0" />
+                  YouTube Search
                 </button>
                 <button
                   type="button"
-                  onClick={handleRandomStyle}
-                  aria-label="Random style"
-                  className="p-1 text-slate-300 hover:text-cyan-300 cursor-pointer"
+                  onClick={() => handleSwitchSource('local')}
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    sourceMode === 'local'
+                      ? 'bg-cyan-400 text-slate-950 font-semibold'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
                 >
-                  <Shuffle className="w-3.5 h-3.5" />
+                  <FolderUp className="w-3.5 h-3.5 shrink-0" />
+                  Local Upload
                 </button>
               </div>
             </div>
-          )}
-        </section>
 
-        {/* COLUMN 2 (MIDDLE): BEAT SYNC STYLE SWITCHER & CONTROLS */}
-        <div className="lg:col-span-3 min-h-[420px] lg:min-h-0 lg:h-full">
-          <StylePickerBar
-            currentStyle={currentStyle}
-            autoCycle={autoCycle}
-            onSelectStyle={handleSelectStyle}
-            onPrevStyle={handlePrevStyle}
-            onNextStyle={handleNextStyle}
-            onRandomStyle={handleRandomStyle}
-            onToggleAutoCycle={() => setAutoCycle((v) => !v)}
-          />
-        </div>
+            {/* Scrollable Player & Search Content Area */}
+            <div className="flex-1 min-h-0 overflow-y-auto studio-scroll p-3">
+              {/* Local Audio & Video Tab (always mounted so <video> never detaches from Web Audio API) */}
+              <div className={sourceMode === 'local' ? 'flex flex-col gap-3' : 'hidden'}>
+                {micError && (
+                  <p className="text-xs text-rose-400" role="alert">
+                    {micError}
+                  </p>
+                )}
 
-        {/* COLUMN 3 (FAR RIGHT): MUSIC PLAYER (LOCAL AUDIO/VIDEO + YOUTUBE SEARCH/LINK + CONTROLS) */}
-        <section
-          aria-label="Music Player"
-          className="lg:col-span-4 min-h-[460px] lg:min-h-0 lg:h-full rounded-xl bg-[#0B0F1A] border border-[#1A2236] flex flex-col overflow-hidden"
-        >
-          {/* Music Player Source Switcher Header */}
-          <div className="p-3 border-b border-[#161D2F] flex flex-col gap-2.5 shrink-0">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-white tracking-tight">Music Player</h2>
-              <span className="text-[11px] text-slate-400">
-                {sourceMode === 'local' ? 'Local Upload' : 'YouTube'}
-              </span>
-            </div>
+                <div
+                  className={`rounded-lg overflow-hidden bg-black border border-[#1A2236] ${
+                    isLocalVideoVisible ? 'block aspect-video max-h-[200px] w-full' : 'hidden'
+                  }`}
+                >
+                  <video
+                    ref={mediaElRef}
+                    playsInline
+                    onLoadedMetadata={(e) => {
+                      const dur = e.currentTarget.duration;
+                      if (Number.isFinite(dur) && dur > 0) {
+                        setDuration(dur);
+                        setItems((prev) =>
+                          prev.map((t) =>
+                            t.id === currentItemIdRef.current ? { ...t, duration: dur } : t
+                          )
+                        );
+                      }
+                    }}
+                    onEnded={() => {
+                      setIsPlaying(false);
+                      handleNextItem();
+                    }}
+                    onPause={() => setIsPlaying(false)}
+                    onPlay={() => setIsPlaying(true)}
+                    className="w-full h-full object-contain"
+                  />
+                </div>
 
-            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-[#080B14] border border-[#1E293B]">
-              <button
-                type="button"
-                onClick={() => handleSwitchSource('local')}
-                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                  sourceMode === 'local'
-                    ? 'bg-cyan-400 text-slate-950 font-semibold'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <FolderUp className="w-3.5 h-3.5 shrink-0" />
-                Local Upload
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSwitchSource('youtube')}
-                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                  sourceMode === 'youtube'
-                    ? 'bg-cyan-400 text-slate-950 font-semibold'
-                    : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <Youtube className="w-3.5 h-3.5 shrink-0" />
-                YouTube Search
-              </button>
-            </div>
-          </div>
-
-          {/* Scrollable Player Content Area */}
-          <div className="flex-1 min-h-0 overflow-y-auto studio-scroll p-3.5">
-            {/* Local Audio & Video Tab (always mounted so <video> never detaches from Web Audio API) */}
-            <div className={sourceMode === 'local' ? 'flex flex-col gap-3' : 'hidden'}>
-              {micError && (
-                <p className="text-xs text-rose-400" role="alert">
-                  {micError}
-                </p>
-              )}
-
-              <div
-                className={`rounded-lg overflow-hidden bg-black border border-[#1A2236] ${
-                  isLocalVideoVisible ? 'block aspect-video max-h-[210px] w-full' : 'hidden'
-                }`}
-              >
-                <video
-                  ref={mediaElRef}
-                  playsInline
-                  onLoadedMetadata={(e) => {
-                    const dur = e.currentTarget.duration;
-                    if (Number.isFinite(dur) && dur > 0) {
-                      setDuration(dur);
-                      setItems((prev) =>
-                        prev.map((t) =>
-                          t.id === currentItemIdRef.current ? { ...t, duration: dur } : t
-                        )
-                      );
-                    }
-                  }}
-                  onEnded={() => {
-                    setIsPlaying(false);
-                    handleNextItem();
-                  }}
-                  onPause={() => setIsPlaying(false)}
-                  onPlay={() => setIsPlaying(true)}
-                  className="w-full h-full object-contain"
+                <PlaylistPanel
+                  items={items}
+                  currentItemId={currentItemId}
+                  isPlaying={isPlaying}
+                  onSelectItem={(item) => void selectAndLoadItem(item, true)}
+                  onRemoveItem={handleRemoveItem}
+                  onTriggerUpload={() => fileInputRef.current?.click()}
                 />
               </div>
 
-              <PlaylistPanel
-                items={items}
-                currentItemId={currentItemId}
-                isPlaying={isPlaying}
-                onSelectItem={(item) => void selectAndLoadItem(item, true)}
-                onRemoveItem={handleRemoveItem}
-                onTriggerUpload={() => fileInputRef.current?.click()}
-              />
+              {/* YouTube Search & Link Tab (always mounted so player API stays ready) */}
+              <div className={sourceMode === 'youtube' ? 'block' : 'hidden'}>
+                <YouTubePlayerPanel
+                  active={sourceMode === 'youtube'}
+                  externalUrlRequest={null}
+                  bpm={youtubeBpm}
+                  micActive={micActive}
+                  micError={micError}
+                  onBpmChange={setYoutubeBpm}
+                  onToggleMic={() => void handleToggleMic()}
+                  onPlayerReady={handleYoutubePlayerReady}
+                  onStateChange={handleYoutubeStateChange}
+                />
+              </div>
             </div>
 
-            {/* YouTube Search & Link Tab (always mounted so player API stays ready) */}
-            <div className={sourceMode === 'youtube' ? 'block' : 'hidden'}>
-              <YouTubePlayerPanel
-                active={sourceMode === 'youtube'}
-                externalUrlRequest={null}
-                bpm={youtubeBpm}
-                micActive={micActive}
-                micError={micError}
-                onBpmChange={setYoutubeBpm}
-                onToggleMic={() => void handleToggleMic()}
-                onPlayerReady={handleYoutubePlayerReady}
-                onStateChange={handleYoutubeStateChange}
-              />
-            </div>
-          </div>
-
-          {/* Docked Transport, Seek & Volume Bar */}
-          <PlayerBar
-            sourceMode={sourceMode}
-            currentItem={currentItem}
-            youtubeTitle={youtubeTitle}
-            isPlaying={activePlaying}
-            currentTime={activeTime}
-            duration={activeDuration}
-            volume={volume}
-            muted={muted}
-            hasLocalItems={items.length > 0}
-            onPlayPause={() => void handlePlayPause()}
-            onPrev={handlePrevItem}
-            onNext={handleNextItem}
-            onSeek={handleSeek}
-            onVolumeChange={handleVolumeChange}
-            onToggleMute={handleToggleMute}
-          />
-        </section>
-      </main>
+            {/* Docked Transport, Seek & Volume Bar */}
+            <PlayerBar
+              sourceMode={sourceMode}
+              currentItem={currentItem}
+              youtubeTitle={youtubeTitle}
+              isPlaying={activePlaying}
+              currentTime={activeTime}
+              duration={activeDuration}
+              volume={volume}
+              muted={muted}
+              hasLocalItems={items.length > 0}
+              onPlayPause={() => void handlePlayPause()}
+              onPrev={handlePrevItem}
+              onNext={handleNextItem}
+              onSeek={handleSeek}
+              onVolumeChange={handleVolumeChange}
+              onToggleMute={handleToggleMute}
+            />
+          </section>
+        </main>
+      </div>
     </div>
   );
 }
