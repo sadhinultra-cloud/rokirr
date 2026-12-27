@@ -1,0 +1,6 @@
+{
+  "name": "BEAT SYNC",
+  "description": "Feel every beat. See every frequency. Real-time Web Audio API music and video visualizer with local audio/video upload and YouTube link playback.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": []
+}
