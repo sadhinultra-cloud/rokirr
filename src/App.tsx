@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
+  Expand,
   FolderUp,
   Maximize2,
   Mic,
@@ -25,6 +26,56 @@ import {
   VisualizerStyleSpec,
 } from './types/audio';
 
+type FullscreenElement = HTMLElement & {
+  webkitRequestFullscreen?: () => Promise<void> | void;
+  msRequestFullscreen?: () => Promise<void> | void;
+};
+
+type FullscreenDocument = Document & {
+  webkitFullscreenElement?: Element | null;
+  msFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => Promise<void> | void;
+  msExitFullscreen?: () => Promise<void> | void;
+};
+
+function getFullscreenElement(): Element | null {
+  const doc = document as FullscreenDocument;
+  return doc.fullscreenElement ?? doc.webkitFullscreenElement ?? doc.msFullscreenElement ?? null;
+}
+
+async function enterElementFullscreen(el: HTMLElement): Promise<boolean> {
+  const target = el as FullscreenElement;
+  if (typeof target.requestFullscreen === 'function') {
+    try {
+      await target.requestFullscreen({ navigationUI: 'hide' });
+      return true;
+    } catch {
+      await target.requestFullscreen();
+      return true;
+    }
+  }
+  if (typeof target.webkitRequestFullscreen === 'function') {
+    await target.webkitRequestFullscreen();
+    return true;
+  }
+  if (typeof target.msRequestFullscreen === 'function') {
+    await target.msRequestFullscreen();
+    return true;
+  }
+  return false;
+}
+
+async function exitCurrentFullscreen(): Promise<void> {
+  const doc = document as FullscreenDocument;
+  if (typeof doc.exitFullscreen === 'function') {
+    await doc.exitFullscreen();
+  } else if (typeof doc.webkitExitFullscreen === 'function') {
+    await doc.webkitExitFullscreen();
+  } else if (typeof doc.msExitFullscreen === 'function') {
+    await doc.msExitFullscreen();
+  }
+}
+
 export default function App() {
   const audioEngineRef = useRef<AudioEngine | null>(null);
   const youtubeSyncRef = useRef<YouTubeSyncEngine | null>(null);
@@ -45,7 +96,9 @@ export default function App() {
   const [barCount, setBarCount] = useState<BarCount>(64);
   const [styleIndex, setStyleIndex] = useState(0);
   const [autoCycle, setAutoCycle] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isAppFullscreen, setIsAppFullscreen] = useState(false);
+  const [isStageFullscreen, setIsStageFullscreen] = useState(false);
+  const [fullscreenNotice, setFullscreenNotice] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
 
   const [items, setItems] = useState<MediaItem[]>([]);
@@ -80,28 +133,68 @@ export default function App() {
       engine.attachMediaElement(mediaElRef.current);
     }
 
-    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const onFsChange = () => {
+      const fsEl = getFullscreenElement();
+      setIsAppFullscreen(fsEl === document.documentElement);
+      setIsStageFullscreen(Boolean(fsEl && fsEl === stageContainerRef.current));
+    };
     document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
 
     return () => {
       document.removeEventListener('fullscreenchange', onFsChange);
+      document.removeEventListener('webkitfullscreenchange', onFsChange);
       engine.dispose();
       createdBlobUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
       createdBlobUrlsRef.current.clear();
     };
   }, []);
 
-  const handleToggleFullscreen = useCallback(async () => {
-    const el = stageContainerRef.current;
-    if (!el) return;
+  useEffect(() => {
+    if (!fullscreenNotice) return;
+    const id = window.setTimeout(() => setFullscreenNotice(null), 4000);
+    return () => window.clearTimeout(id);
+  }, [fullscreenNotice]);
+
+  const handleToggleAppFullscreen = useCallback(async () => {
+    setFullscreenNotice(null);
     try {
-      if (!document.fullscreenElement) {
-        await el.requestFullscreen();
-      } else {
-        await document.exitFullscreen();
+      const currentFs = getFullscreenElement();
+      if (currentFs === document.documentElement) {
+        await exitCurrentFullscreen();
+        return;
+      }
+      if (currentFs) {
+        await exitCurrentFullscreen();
+      }
+      const ok = await enterElementFullscreen(document.documentElement);
+      if (!ok) {
+        setFullscreenNotice('Your browser does not allow automatic fullscreen. Press F11 or use Add to Home Screen.');
       }
     } catch {
-      // Fullscreen may be blocked by iframe permissions
+      setFullscreenNotice('Fullscreen was blocked by browser permissions. Open the app in a direct tab to hide browser bars.');
+    }
+  }, []);
+
+  const handleToggleStageFullscreen = useCallback(async () => {
+    const el = stageContainerRef.current;
+    if (!el) return;
+    setFullscreenNotice(null);
+    try {
+      const currentFs = getFullscreenElement();
+      if (currentFs === el) {
+        await exitCurrentFullscreen();
+        return;
+      }
+      if (currentFs) {
+        await exitCurrentFullscreen();
+      }
+      const ok = await enterElementFullscreen(el);
+      if (!ok) {
+        setFullscreenNotice('Fullscreen is not supported in this browser.');
+      }
+    } catch {
+      setFullscreenNotice('Fullscreen was blocked by browser permissions.');
     }
   }, []);
 
@@ -463,17 +556,53 @@ export default function App() {
                 <span>{micActive ? 'Mic ON' : 'Mic Sync'}</span>
               </button>
 
-              {/* Fullscreen Button */}
+              {/* Visualizer-Only Fullscreen Button */}
               <button
                 type="button"
-                onClick={() => void handleToggleFullscreen()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B0F1A] hover:bg-[#131A2C] border border-[#1E293B] text-xs font-medium text-slate-200 hover:text-cyan-300 transition-colors cursor-pointer whitespace-nowrap"
+                onClick={() => void handleToggleStageFullscreen()}
+                title="Expand only the Beat Sync visualizer to full screen"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  isStageFullscreen
+                    ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
+                    : 'bg-[#0B0F1A] hover:bg-[#131A2C] border-[#1E293B] text-slate-200 hover:text-cyan-300'
+                }`}
               >
                 <Maximize2 className="w-3.5 h-3.5" />
-                <span>Fullscreen</span>
+                <span>Visualizer Full</span>
+              </button>
+
+              {/* Full Web App Fullscreen Button (hides browser search & menu bar) */}
+              <button
+                type="button"
+                onClick={() => void handleToggleAppFullscreen()}
+                title="Hide browser search & menu bar and show the entire web app in full screen"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  isAppFullscreen
+                    ? 'bg-cyan-400 border-cyan-300 text-slate-950'
+                    : 'bg-cyan-500/15 hover:bg-cyan-500/25 border-cyan-400/60 text-cyan-200'
+                }`}
+              >
+                {isAppFullscreen ? (
+                  <Minimize2 className="w-3.5 h-3.5" />
+                ) : (
+                  <Expand className="w-3.5 h-3.5" />
+                )}
+                <span>{isAppFullscreen ? 'Exit Full Screen' : 'Full Screen App'}</span>
               </button>
             </div>
           </div>
+          {fullscreenNotice && (
+            <div className="px-4 py-1.5 bg-amber-500/10 border-t border-amber-500/25 text-[11px] text-amber-200 flex items-center justify-between gap-2">
+              <span>{fullscreenNotice}</span>
+              <button
+                type="button"
+                onClick={() => setFullscreenNotice(null)}
+                className="text-amber-300 hover:text-white font-medium cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
         </header>
 
         {/* ALWAYS 3-COLUMN COMPUTER MONITOR WORKSPACE: Left = Beat Sync | Middle = Sync Style | Right = Music Player & Search */}
@@ -484,7 +613,7 @@ export default function App() {
             ref={stageContainerRef}
             className={`col-span-5 h-full min-h-0 relative rounded-xl overflow-hidden bg-[#05060A] border flex flex-col transition-colors ${
               dragActive ? 'border-cyan-400' : 'border-[#1A2236]'
-            } ${isFullscreen ? 'h-screen rounded-none border-0' : ''}`}
+            } ${isStageFullscreen ? 'h-screen rounded-none border-0' : ''}`}
           >
             <div className="flex-1 min-h-0 relative">
               <VisualizerStage
@@ -501,7 +630,7 @@ export default function App() {
             </div>
 
             {/* Bottom Visualizer Info Strip */}
-            {!isFullscreen && (
+            {!isStageFullscreen && (
               <div className="px-3.5 py-2 border-t border-[#161D2F] bg-[#070912] flex items-center justify-between gap-2 text-xs shrink-0">
                 <div className="flex items-center gap-2 min-w-0">
                   <span
@@ -527,12 +656,12 @@ export default function App() {
             )}
 
             {/* Fullscreen Floating Overlay Controls */}
-            {isFullscreen && (
+            {isStageFullscreen && (
               <div className="absolute inset-0 pointer-events-none flex flex-col justify-between p-4">
                 <div className="flex justify-end pointer-events-auto">
                   <button
                     type="button"
-                    onClick={() => void handleToggleFullscreen()}
+                    onClick={() => void handleToggleStageFullscreen()}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#080B14]/85 border border-[#1E293B] text-xs font-medium text-slate-100 hover:border-cyan-400 cursor-pointer"
                   >
                     <Minimize2 className="w-3.5 h-3.5 text-cyan-400" />
